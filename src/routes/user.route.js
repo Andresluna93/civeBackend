@@ -6,6 +6,7 @@ import {
   registerUser,
   dashboard,
   getAllUsers,
+  refreshAccessToken,
 } from "../controllers/user.controller.js";
 import { authMiddleware } from "../middlewares/auth.Middleware.js";
 
@@ -15,6 +16,7 @@ router.get("/dashboard", authMiddleware, dashboard);
 router.get("/getUsers", authMiddleware, getAllUsers);
 router.post("/login", loginUser);
 router.post("/logout", logoutUser);
+router.post("/refresh", refreshAccessToken);
 router.post("/registerParticipant", authMiddleware, registerUser);
 
 export default router;
