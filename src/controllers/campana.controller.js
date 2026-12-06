@@ -253,6 +253,13 @@ export const sendTemplateArchivo = async (req, res) => {
           `[sendTemplateArchivo] fila ${index + 1} -> FALLO ${telefono}:`,
           error.response?.data || error.message,
         );
+        await EstadoMensaje.create({
+          mensajeId: null,
+          plantilla: plantilla._id,
+          recipientId: telefono,
+          status: "fallo",
+          timestampMeta: new Date(),
+        });
         resultado.fallidos.push({
           telefono,
           error: error.response?.data || error.message,
