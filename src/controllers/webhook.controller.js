@@ -48,7 +48,7 @@ export const receiveWebhook = async (req, res) => {
 
           try {
             const respuesta = await axios.post(
-              "https://andreswireframe.app.n8n.cloud/webhook/correos",
+              "https://lunasantest.app.n8n.cloud/webhook/eb9618ff",
               payload,
               {
                 headers: { "Content-Type": "application/json" },
