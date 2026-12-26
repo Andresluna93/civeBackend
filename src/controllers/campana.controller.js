@@ -8,6 +8,10 @@ import ContactoCampana from "../models/contactoCampana.model.js";
 import Plantilla from "../models/plantilla.model.js";
 import EstadoMensaje from "../models/estadoMensaje.model.js";
 import ChatTemplate from "../models/chatTemplate.model.js";
+import {
+  construirParametros,
+  obtenerFormatoMediaHeader,
+} from "../utils/plantillaParametros.js";
 
 export const getAllTemplates = async (req, res) => {
   try {
@@ -40,17 +44,7 @@ export const sendTemplate = async (req, res) => {
       to: telefono,
       templateName: "no_tienen_diagnostico",
       languageCode: "es_EC",
-      components: [
-        {
-          type: "header",
-          parameters: [
-            {
-              type: "text",
-              text: nombres,
-            },
-          ],
-        },
-      ],
+      headerParametros: [{ type: "text", text: String(nombres).trim() }],
       /*/headerParametros: [
         {
           type: "text",
@@ -93,21 +87,18 @@ export const sendManyTemplates = async (req, res) => {
 
     for (const registro of registros) {
       try {
-        // por ahora las variables del template van en el header, como parámetros posicionales
-        const headerParametros = Object.values(registro.variables || {}).map(
-          (valor) => ({
-            type: "text",
-            text: String(valor),
-          }),
+        const { headerParametros, bodyParametros } = construirParametros(
+          campana.template,
+          registro.variables || {},
+          campana.template.mediaId,
         );
 
         const data = await enviarTemplateWhatsapp({
           to: registro.contacto.telefono,
           templateName: campana.template.name,
           languageCode: campana.template.language,
-          components: headerParametros.length
-            ? [{ type: "header", parameters: headerParametros }]
-            : [],
+          headerParametros,
+          bodyParametros,
         });
 
         registro.estadoEnvio = "enviado";
@@ -172,6 +163,28 @@ export const sendTemplateArchivo = async (req, res) => {
       });
     }
 
+    // Si el header es imagen/video/documento se necesita el id subido a la Cloud API.
+    // Se puede mandar en el request (mediaId) o tenerlo guardado en la plantilla.
+    const formatoMedia = obtenerFormatoMediaHeader(plantilla);
+    const mediaId = req.body.mediaId || plantilla.mediaId;
+
+    if (formatoMedia && !mediaId) {
+      return res.status(400).json({
+        message: `La plantilla '${templateName}' tiene un header de tipo ${formatoMedia}: envía mediaId o guárdalo en la plantilla`,
+      });
+    }
+
+    if (
+      formatoMedia &&
+      !req.body.mediaId &&
+      plantilla.mediaSubidaEn &&
+      Date.now() - plantilla.mediaSubidaEn.getTime() > 30 * 24 * 60 * 60 * 1000
+    ) {
+      console.warn(
+        `[sendTemplateArchivo] el mediaId de '${templateName}' tiene más de 30 días, puede haber vencido`,
+      );
+    }
+
     let filas;
     try {
       const crudo = req.file.buffer.toString("utf8");
@@ -215,23 +228,22 @@ export const sendTemplateArchivo = async (req, res) => {
       }
 
       try {
-        // igual que en sendManyTemplates: por ahora las variables van en el header, posicionales
-        const headerParametros = Object.values(variables).map((valor) => ({
-          type: "text",
-          text: String(valor),
-        }));
+        const { headerParametros, bodyParametros } = construirParametros(
+          plantilla,
+          variables,
+          mediaId,
+        );
 
         console.log(
-          `[sendTemplateArchivo] fila ${index + 1} -> enviando a ${telefono} con params=${JSON.stringify(variables)}`,
+          `[sendTemplateArchivo] fila ${index + 1} -> enviando a ${telefono} header=${JSON.stringify(headerParametros)} body=${JSON.stringify(bodyParametros)}`,
         );
 
         const data = await enviarTemplateWhatsapp({
           to: telefono,
           templateName: plantilla.name,
           languageCode: plantilla.language,
-          components: headerParametros.length
-            ? [{ type: "header", parameters: headerParametros }]
-            : [],
+          headerParametros,
+          bodyParametros,
         });
 
         const mensajeId = data.messages?.[0]?.id;

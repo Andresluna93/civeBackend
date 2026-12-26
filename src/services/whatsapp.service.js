@@ -11,17 +11,19 @@ export const enviarTemplateWhatsapp = async ({
   to,
   templateName,
   languageCode,
-  components,
+  headerParametros = [],
+  bodyParametros = [],
 }) => {
   const url = `https://graph.facebook.com/${WHATSAPP_API_VERSION}/${WHATSAPP_PHONE_NUMBER_ID}/messages`;
 
-  //const components = [];
-  /*if (headerParametros?.length) {
+  // headerParametros puede traer texto ({ type: "text", ... }) o media ({ type: "image", image: { id } })
+  const components = [];
+  if (headerParametros.length) {
     components.push({ type: "header", parameters: headerParametros });
-  }*/
-  /*if (bodyParametros?.length) {
+  }
+  if (bodyParametros.length) {
     components.push({ type: "body", parameters: bodyParametros });
-  }*/
+  }
 
   const { data } = await axios.post(
     url,
